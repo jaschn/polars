@@ -1,0 +1,42 @@
+# Dev container for contributing to Polars (Rust + Python + dprint)
+# Docs: https://docs.pola.rs/development/contributing/#setting-up-your-local-environment
+FROM python:3.13-trixie
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    DPRINT_INSTALL=/usr/local/dprint \
+    PATH=/usr/local/cargo/bin:/usr/local/dprint/bin:$PATH
+
+# System dependencies:
+#  - cmake: required by `make test`
+#  - autoconf/automake/libtool: required by `make pre-commit` (all features)
+#  - graphviz: `dot` binary for building the user guide
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential \
+        cmake \
+        autoconf \
+        automake \
+        libtool \
+        pkg-config \
+        libssl-dev \
+        graphviz \
+        git \
+        curl \
+        ca-certificates \
+        unzip \
+        sudo \
+        less \
+    && rm -rf /var/lib/apt/lists/*
+
+# Rust: stable as default, plus nightly with miri (as per the contributing guide)
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
+        sh -s -- -y --profile minimal --default-toolchain stable \
+    && rustup component add rustfmt clippy \
+    && rustup toolchain install nightly -c miri -c rustfmt -c clippy -c rust-src
+
+# dprint (autoformatter for markdown, toml, etc.)
+RUN curl -fsSL https://dprint.dev/install.sh | sh 
+
+# uv (used by `make requirements` / `make build` in py-polars)
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/

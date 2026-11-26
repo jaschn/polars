@@ -36,6 +36,7 @@ pub enum StartBy {
     #[default]
     WindowBound,
     DataPoint,
+    DataPointEnd,
     /// only useful if periods are weekly
     Monday,
     Tuesday,

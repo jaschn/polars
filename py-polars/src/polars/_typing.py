@@ -289,6 +289,7 @@ SizeUnit: TypeAlias = Literal[
 StartBy: TypeAlias = Literal[
     "window",
     "datapoint",
+    "datapoint_end",
     "monday",
     "tuesday",
     "wednesday",

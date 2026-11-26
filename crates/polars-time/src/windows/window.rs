@@ -1,3 +1,5 @@
+use std::ops::Neg;
+
 #[cfg(feature = "timezones")]
 use chrono::TimeZone;
 use now::DateTimeNow;
@@ -127,6 +129,7 @@ impl Window {
     ) -> PolarsResult<i64> {
         match start_by {
             StartBy::DataPoint => Ok(t0),
+            StartBy::DataPointEnd => Ok(t0),
             StartBy::WindowBound => Ok(self.get_earliest_bounds(tu, t0, closed_window, tz)?.start),
             _ => {
                 // Find the beginning of the week in the time zone, then place the window
@@ -163,11 +166,17 @@ impl Window {
 /// Iterates the windows `origin + every * k` for `k = 0, 1, ...`. Each start is computed from
 /// `origin` rather than from the previous start, so that calendar durations clamp the same way
 /// as in `datetime_range`, and skipping ahead gives the same windows as stepping one by one.
+
+enum BoundIterDirection {
+    Forward,
+    Backward,
+}
 pub struct BoundsIter<'a> {
     window: Window,
     // wrapping boundary
     boundary: Bounds,
     origin: i64,
+    direction: BoundIterDirection,
     // index of the window in `bi`
     k: i64,
     // boundary per window iterator
@@ -185,20 +194,47 @@ impl<'a> BoundsIter<'a> {
         start_by: StartBy,
         origin: Option<i64>,
     ) -> PolarsResult<Self> {
-        let origin = match origin {
-            Some(origin) => origin,
-            None => window.first_window_start(boundary.start, closed_window, tu, tz, start_by)?,
+        let direction = match start_by {
+            StartBy::DataPointEnd => BoundIterDirection::Backward,
+            _ => BoundIterDirection::Forward
         };
-        let stop = window.period.add(tu, origin, tz)?;
-        Ok(Self {
-            window,
-            boundary,
-            origin,
-            k: 0,
-            bi: Bounds::new(origin, stop),
-            tu,
-            tz,
-        })
+        match direction {
+            BoundIterDirection::Backward => {
+                if origin.is_some() {
+                    panic!("not implemented");
+                }
+                let mut negative_window = window;
+                negative_window.every.negative = true;
+                let start = negative_window.period.neg().add(tu, boundary.stop, tz)?;
+                Ok(Self {
+                    window: negative_window,
+                    boundary,
+                    origin: boundary.stop,
+                    direction,
+                    k: 1,
+                    bi: Bounds::new(start, boundary.stop),
+                    tu,
+                    tz,
+                })
+            },
+            BoundIterDirection::Forward => {
+                let origin = match origin {
+                    Some(origin) => origin,
+                    None => window.first_window_start(boundary.start, closed_window, tu, tz, start_by)?,
+                };
+                let stop = window.period.add(tu, origin, tz)?;
+                Ok(Self {
+                    window,
+                    boundary,
+                    origin: origin,
+                    direction,
+                    k: 0,
+                    bi: Bounds::new(origin, stop),
+                    tu,
+                    tz,
+                })
+            }
+        }
     }
 
     fn advance(&mut self, n: i64) {
@@ -214,13 +250,20 @@ impl<'a> BoundsIter<'a> {
             .add(self.tu, self.bi.start, self.tz)
             .unwrap();
     }
+
+    fn next_step_valid(&self) -> bool {
+        match self.direction {
+            BoundIterDirection::Forward => self.bi.start < self.boundary.stop,
+            BoundIterDirection::Backward => self.bi.stop > self.boundary.start,
+        }
+    }
 }
 
 impl Iterator for BoundsIter<'_> {
     type Item = Bounds;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if self.bi.start < self.boundary.stop {
+        if self.next_step_valid() {
             let out = self.bi;
             self.advance(1);
             Some(out)
@@ -230,7 +273,7 @@ impl Iterator for BoundsIter<'_> {
     }
 
     fn nth(&mut self, n: usize) -> Option<Self::Item> {
-        if self.bi.start < self.boundary.stop {
+        if self.next_step_valid() {
             if n > 0 {
                 self.advance(n.try_into().unwrap());
             }

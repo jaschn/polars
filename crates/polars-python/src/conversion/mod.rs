@@ -973,6 +973,7 @@ impl<'a, 'py> FromPyObject<'a, 'py> for Wrap<StartBy> {
         let parsed = match &*ob.extract::<PyBackedStr>()? {
             "window" => StartBy::WindowBound,
             "datapoint" => StartBy::DataPoint,
+            "datapoint_end" => StartBy::DataPointEnd,
             "monday" => StartBy::Monday,
             "tuesday" => StartBy::Tuesday,
             "wednesday" => StartBy::Wednesday,
@@ -982,7 +983,7 @@ impl<'a, 'py> FromPyObject<'a, 'py> for Wrap<StartBy> {
             "sunday" => StartBy::Sunday,
             v => {
                 return Err(PyValueError::new_err(format!(
-                    "`start_by` must be one of {{'window', 'datapoint', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'}}, got {v}",
+                    "`start_by` must be one of {{'window', 'datapoint', 'datapoint_end' 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'}}, got {v}",
                 )));
             },
         };

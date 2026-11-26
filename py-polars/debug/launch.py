@@ -10,7 +10,7 @@ is sent that attaches the Rust LLDB debugger. If the Rust LLDB debugger attaches
 current session too late, it might miss any set breakpoints. If this happens
 consistently, it is recommended to increase this value.
 """
-LLDB_DEBUG_WAIT_TIME_SECONDS = 1
+LLDB_DEBUG_WAIT_TIME_SECONDS = 3
 
 
 def launch_debugging() -> None:

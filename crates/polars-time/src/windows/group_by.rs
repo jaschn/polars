@@ -129,10 +129,10 @@ pub fn group_by_windows(
     // the proper 'boundary' in  'window.get_overlapping_bounds_iter'.
     let boundary = if time.len() > 1 {
         // +1 because left or closed boundary could match the next window if it is on the boundary
-        let stop = time[time.len() - 1] + 1;
+        let stop = time[time.len() - 1];
         Bounds::new_checked(start, stop)
     } else {
-        let stop = start + 1;
+        let stop = start;
         Bounds::new_checked(start, stop)
     };
 
